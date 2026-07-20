@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.DS_Store
+
+# Legacy local uploads (files now live in Supabase Storage)
+server/uploads/*
+!server/uploads/.gitkeep
+server/data.db
+server/data.db-*

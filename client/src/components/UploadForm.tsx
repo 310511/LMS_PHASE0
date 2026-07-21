@@ -15,6 +15,8 @@ interface UploadFormProps {
 }
 
 const ALLOWED_TYPES = '.pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.webp';
+const MAX_FILE_SIZE_MB = 50;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 export default function UploadForm({
   initialData,
@@ -31,7 +33,15 @@ export default function UploadForm({
   const [loading, setLoading] = useState(false);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setFile(e.target.files?.[0] || null);
+    const selected = e.target.files?.[0] || null;
+    if (selected && selected.size > MAX_FILE_SIZE_BYTES) {
+      setError(`File must be ${MAX_FILE_SIZE_MB} MB or smaller`);
+      setFile(null);
+      e.target.value = '';
+      return;
+    }
+    setError('');
+    setFile(selected);
     setRemoveFile(false);
   };
 
@@ -121,7 +131,7 @@ export default function UploadForm({
           onChange={handleFileChange}
           className="w-full text-sm text-navy-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-navy-100 file:text-navy-700 hover:file:bg-navy-200 file:cursor-pointer"
         />
-        <p className="text-xs text-navy-400 mt-1">PDF, Word, or image files up to 10 MB</p>
+        <p className="text-xs text-navy-400 mt-1">PDF, Word, or image files up to {MAX_FILE_SIZE_MB} MB</p>
       </div>
 
       {error && (

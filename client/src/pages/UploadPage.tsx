@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import UploadForm from '../components/UploadForm';
-import { useFaculty } from '../context/FacultyContext';
+import { useAuth } from '../context/AuthContext';
 import {
   createContent,
   updateContent,
   uploadFile,
   fetchContentById,
+  canManageContent,
 } from '../api';
 import type { Content } from '../types';
 
@@ -14,7 +15,7 @@ export default function UploadPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
-  const { faculty } = useFaculty();
+  const { profile, session } = useAuth();
   const [existing, setExisting] = useState<Content | null>(null);
   const [loading, setLoading] = useState(isEditing);
   const [error, setError] = useState('');
@@ -25,7 +26,7 @@ export default function UploadPage() {
     const load = async () => {
       try {
         const data = await fetchContentById(parseInt(id, 10));
-        if (faculty && data.faculty_id !== faculty.id) {
+        if (profile && !canManageContent(profile, data)) {
           setError('You can only edit your own content');
           return;
         }
@@ -37,7 +38,7 @@ export default function UploadPage() {
       }
     };
     load();
-  }, [id, isEditing, faculty]);
+  }, [id, isEditing, profile]);
 
   const handleSubmit = async (formData: {
     title: string;
@@ -46,31 +47,36 @@ export default function UploadPage() {
     file?: File | null;
     removeFile?: boolean;
   }) => {
-    if (!faculty) return;
+    if (!profile || !session) return;
 
     let filePath: string | undefined;
     let fileName: string | undefined;
 
     if (formData.file) {
-      const uploadResult = await uploadFile(formData.file);
+      const uploadResult = await uploadFile(formData.file, session.user.id);
       filePath = uploadResult.filePath;
       fileName = uploadResult.fileName;
     }
 
-    const payload = {
-      title: formData.title,
-      body: formData.body,
-      linkUrl: formData.linkUrl || undefined,
-      filePath,
-      fileName,
-      removeFile: formData.removeFile,
-    };
-
     if (isEditing && existing) {
-      const updated = await updateContent(existing.id, faculty.id, payload);
+      const updated = await updateContent(existing.id, {
+        title: formData.title,
+        body: formData.body,
+        linkUrl: formData.linkUrl || undefined,
+        filePath,
+        fileName,
+        removeFile: formData.removeFile,
+        existingFilePath: existing.file_path,
+      });
       navigate(`/content/${updated.id}`);
     } else {
-      const created = await createContent(faculty.id, payload);
+      const created = await createContent(session.user.id, {
+        title: formData.title,
+        body: formData.body,
+        linkUrl: formData.linkUrl || undefined,
+        filePath,
+        fileName,
+      });
       navigate(`/content/${created.id}`);
     }
   };

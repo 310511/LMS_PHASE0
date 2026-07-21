@@ -1,13 +1,16 @@
-export interface Faculty {
-  id: number;
+export type UserRole = 'faculty' | 'admin';
+
+export interface Profile {
+  id: string;
   name: string;
   email: string;
-  created_at?: string;
+  role: UserRole;
+  created_at: string;
 }
 
 export interface Content {
   id: number;
-  faculty_id: number;
+  faculty_id: string;
   title: string;
   body: string;
   link_url: string | null;

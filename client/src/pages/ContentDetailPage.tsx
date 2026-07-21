@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useFaculty } from '../context/FacultyContext';
+import { useAuth } from '../context/AuthContext';
 import {
   fetchContentById,
   deleteContent,
   formatDate,
   assetUrl,
+  canManageContent,
 } from '../api';
 import type { Content } from '../types';
 
 export default function ContentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { faculty } = useFaculty();
+  const { profile } = useAuth();
   const [content, setContent] = useState<Content | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,13 +36,13 @@ export default function ContentDetailPage() {
     load();
   }, [id]);
 
-  const isOwner = faculty && content && faculty.id === content.faculty_id;
+  const canManage = content && profile ? canManageContent(profile, content) : false;
 
   const handleDelete = async () => {
-    if (!content || !faculty) return;
+    if (!content) return;
     setDeleting(true);
     try {
-      await deleteContent(content.id, faculty.id);
+      await deleteContent(content.id, content.file_path);
       navigate('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete');
@@ -117,9 +118,6 @@ export default function ContentDetailPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-navy-50 text-navy-700 rounded-lg text-sm font-medium hover:bg-navy-100 transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
-                </svg>
                 Open external link
               </a>
             )}
@@ -129,16 +127,13 @@ export default function ContentDetailPage() {
                 download={content.file_name || undefined}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-gold-500/10 text-navy-800 rounded-lg text-sm font-medium hover:bg-gold-500/20 transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                </svg>
                 Download {content.file_name || 'attachment'}
               </a>
             )}
           </div>
         )}
 
-        {isOwner && (
+        {canManage && (
           <div className="flex items-center gap-3 mt-8 pt-6 border-t border-navy-100">
             <Link
               to={`/edit/${content.id}`}

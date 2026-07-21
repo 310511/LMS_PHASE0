@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .env
+.env.local
+**/.env.local
+server/.env
 .DS_Store
 
 # Legacy local uploads (files now live in Supabase Storage)

@@ -1,8 +1,8 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { useFaculty } from '../context/FacultyContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function Layout() {
-  const { faculty, clearFaculty } = useFaculty();
+  const { profile, isAdmin, signOut } = useAuth();
   const location = useLocation();
 
   const isActive = (path: string) =>
@@ -27,7 +27,7 @@ export default function Layout() {
             <Link
               to="/"
               className={`text-sm px-3 py-1.5 rounded-md transition-colors ${
-                isActive('/') && !location.pathname.includes('upload') && !location.pathname.includes('edit')
+                isActive('/') && !location.pathname.includes('upload') && !location.pathname.includes('edit') && !location.pathname.includes('admin')
                   ? 'bg-navy-700 text-white'
                   : 'text-navy-200 hover:text-white hover:bg-navy-800'
               }`}
@@ -44,6 +44,18 @@ export default function Layout() {
             >
               Upload
             </Link>
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className={`text-sm px-3 py-1.5 rounded-md transition-colors ${
+                  isActive('/admin')
+                    ? 'bg-navy-700 text-white'
+                    : 'text-navy-200 hover:text-white hover:bg-navy-800'
+                }`}
+              >
+                Admin
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -55,14 +67,17 @@ export default function Layout() {
       <footer className="border-t border-navy-200 bg-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-sm text-navy-500">
           <span>
-            Signed in as <strong className="text-navy-700">{faculty?.name}</strong>
-            <span className="hidden sm:inline text-navy-400"> ({faculty?.email})</span>
+            Signed in as <strong className="text-navy-700">{profile?.name}</strong>
+            <span className="hidden sm:inline text-navy-400"> ({profile?.email})</span>
+            {isAdmin && (
+              <span className="ml-2 text-xs bg-gold-500/20 text-navy-800 px-2 py-0.5 rounded">admin</span>
+            )}
           </span>
           <button
-            onClick={clearFaculty}
+            onClick={() => signOut()}
             className="text-navy-500 hover:text-navy-700 underline underline-offset-2 text-xs"
           >
-            Switch faculty member
+            Sign out
           </button>
         </div>
       </footer>

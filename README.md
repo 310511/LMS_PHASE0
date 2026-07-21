@@ -1,159 +1,161 @@
 # Faculty Content Portal
 
-An internal web app for faculty members to upload and browse shared content — notes, announcements, and resources. Built as a lightweight prototype for stakeholder demos.
+Internal faculty portal for sharing notes, announcements, and resources. Built with React, Supabase Auth, Row Level Security (RBAC), and Docker.
 
 ## Tech Stack
 
-- **Frontend:** React 19 + TypeScript (Vite), Tailwind CSS v4
-- **Backend:** Node.js + Express
-- **Database:** [Supabase](https://supabase.com) (PostgreSQL)
-- **File storage:** Supabase Storage
+- **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS v4
+- **Backend / data:** Supabase (PostgreSQL, Auth, Storage, RLS)
+- **Deployment:** Docker (nginx serving static build)
 
 ## Features
 
-- Simple faculty identification (name + email, stored in browser localStorage)
-- Upload form with title, body, optional external link, and file attachment
-- Reverse-chronological content feed with search/filter
-- Individual content detail pages
-- Edit and delete own uploads only
-
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) 18 or later
-- npm
-- A free [Supabase](https://supabase.com) project
-
-## Setup
-
-### 1. Supabase project
-
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** and run the schema in `server/supabase/schema.sql`.
-3. Open **Storage** → **New bucket**:
-   - Name: `uploads`
-   - Public bucket: **on**
-   - File size limit: 10 MB (optional)
-4. Copy credentials from **Project Settings → API**:
-   - Project URL → `SUPABASE_URL`
-   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep secret, server-only)
-
-### 2. Environment variables
-
-```bash
-cp server/.env.example server/.env
-```
-
-Fill in your Supabase URL and service role key in `server/.env`.
-
-### 3. Install and run
-
-```bash
-npm run install:all
-npm run dev
-```
-
-- API: `http://localhost:3001`
-- Frontend: `http://localhost:5173`
-
-Enter your name and email on first visit to identify yourself.
-
-## Project Structure
-
-```
-├── client/                 # React frontend
-├── server/                 # Express backend
-│   ├── src/
-│   │   ├── routes/         # API route handlers
-│   │   ├── supabase.ts     # Supabase client
-│   │   └── storage.ts      # Supabase Storage helpers
-│   └── supabase/
-│       └── schema.sql      # Database tables
-└── package.json
-```
-
-## API Routes
-
-| Method | Route              | Description                    |
-|--------|--------------------|--------------------------------|
-| POST   | `/api/faculty`     | Register or retrieve faculty   |
-| GET    | `/api/content`     | List all content (with filters)|
-| GET    | `/api/content/:id` | Get single content item        |
-| POST   | `/api/content`     | Create new content             |
-| PUT    | `/api/content/:id` | Update content (owner only)    |
-| DELETE | `/api/content/:id` | Delete content (owner only)    |
-| POST   | `/api/upload`      | Upload a file attachment       |
-
-## Data Model
-
-**Faculty:** `id`, `name`, `email`, `created_at`
-
-**Content:** `id`, `faculty_id`, `title`, `body`, `link_url`, `file_path`, `file_name`, `created_at`, `updated_at`
-
-## Notes
-
-- No authentication system — faculty identity is self-reported and stored locally. Suitable for internal demos only.
-- Uploaded files are limited to PDF, Word documents, and images (max 10 MB).
-- The server uses the Supabase **service role key** — never expose it to the frontend.
+- Email/password authentication via Supabase Auth
+- Role-based access: `faculty` and `admin`
+- Content feed with search/filter, uploads, edit/delete (owner or admin)
+- Admin panel: manage user roles and delete any content
+- RLS policies enforce access at the database layer
 
 ---
 
-## Deployment
+## Prerequisites
 
-With Supabase handling the database and file storage, both the frontend and API can deploy to free tiers on Vercel, Netlify, or Render — no persistent disk needed.
+- Node.js 20+
+- A [Supabase](https://supabase.com) project
+- Docker & Docker Compose (for containerized deployment)
 
-### Architecture
+---
 
-```
-┌─────────────────┐     HTTPS      ┌─────────────────┐     HTTPS     ┌─────────────┐
-│ Vercel / Netlify│ ─────────────► │  Express API    │ ────────────► │  Supabase   │
-│ (React static)  │  VITE_API_URL  │ Vercel / Render │  service key  │ DB + Storage│
-└─────────────────┘                └─────────────────┘               └─────────────┘
-```
+## 1. Supabase setup
 
-### Step 1 — Supabase (production)
+### Run migrations
 
-Use the same Supabase project or create a separate production project. Run `schema.sql` and create the `uploads` bucket.
+1. Open **Supabase Dashboard → SQL Editor**
+2. Run the migration file: `supabase/migrations/001_auth_rbac.sql`
 
-### Step 2 — Deploy the API
+   Or with the [Supabase CLI](https://supabase.com/docs/guides/cli):
 
-**Option A — Vercel (recommended)**
+   ```bash
+   supabase link --project-ref YOUR_PROJECT_REF
+   supabase db push
+   ```
 
-1. Import the repo on [Vercel](https://vercel.com).
-2. Set **Root Directory** to `server`.
-3. Add environment variables:
+### Storage bucket
 
-   | Variable | Value |
-   |----------|-------|
-   | `SUPABASE_URL` | Your Supabase project URL |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Service role key |
-   | `SUPABASE_STORAGE_BUCKET` | `uploads` |
-   | `CLIENT_ORIGIN` | Your frontend URL (set after Step 3) |
+Create a **public** bucket named `uploads` in **Storage** (if not already created).
 
-**Option B — Render**
+### Auth settings
 
-1. Connect the repo and use the included `render.yaml` blueprint, or create a Web Service with root directory `server`.
-2. Add the same environment variables as above.
+In **Authentication → Providers**, ensure **Email** is enabled. For demos, you can disable email confirmation under **Authentication → Settings → Email confirmations**.
 
-Note your API URL, e.g. `https://faculty-portal-api.vercel.app`.
+### Environment variables
 
-### Step 3 — Deploy the frontend
-
-**Vercel:** Root directory `client`, set `VITE_API_URL` to your API URL.
-
-**Netlify:** Uses `netlify.toml` automatically; set `VITE_API_URL` in site environment variables.
-
-### Step 4 — Link frontend and backend
-
-Update `CLIENT_ORIGIN` on the API to your frontend URL (comma-separated for preview + production URLs).
-
-### Local production test
+Copy examples and fill in values from **Project Settings → API**:
 
 ```bash
-# Terminal 1 — API (with server/.env configured)
-cd server && npm start
+cp .env.example .env
+cp client/.env.example client/.env.local
+```
 
-# Terminal 2 — frontend
-cd client
-echo "VITE_API_URL=http://localhost:3001" > .env.local
+| Variable | Where used | Description |
+|----------|------------|-------------|
+| `VITE_SUPABASE_URL` | Client / Docker build | Project URL |
+| `VITE_SUPABASE_ANON_KEY` | Client / Docker build | Publishable (anon) key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only (optional legacy) | Not used by the SPA |
+
+> **Important:** Vite bakes `VITE_*` variables into the JS bundle at **build time**. Changing Supabase keys requires rebuilding the app (`npm run build` or `docker compose up --build`), not just restarting the container.
+
+### Create an admin user
+
+1. Sign up through the app (or Supabase Auth dashboard)
+2. Promote to admin in SQL Editor:
+
+   ```sql
+   UPDATE profiles SET role = 'admin' WHERE email = 'you@university.edu';
+   ```
+
+---
+
+## 2. Local development
+
+```bash
+npm run install:all
+```
+
+Set `client/.env.local`:
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Start the dev server:
+
+```bash
 npm run dev
 ```
+
+Open [http://localhost:5173](http://localhost:5173).
+
+---
+
+## 3. Docker deployment
+
+Ensure root `.env` contains:
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Build and run:
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+To rebuild after changing Supabase keys:
+
+```bash
+docker compose up --build
+```
+
+---
+
+## Project structure
+
+```
+├── client/                    # React SPA
+│   └── src/
+│       ├── lib/auth.ts        # signUp, signIn, signOut, getSession
+│       ├── lib/supabase.ts    # Supabase browser client
+│       ├── context/AuthContext.tsx
+│       └── pages/             # Login, Signup, Admin, Feed, etc.
+├── supabase/migrations/       # SQL migrations (RLS, profiles, triggers)
+├── Dockerfile                 # Multi-stage: Vite build → nginx
+├── docker-compose.yml
+└── nginx.conf                 # SPA fallback routing
+```
+
+---
+
+## RBAC summary
+
+| Action | faculty | admin |
+|--------|---------|-------|
+| View content feed | ✓ | ✓ |
+| Create content | ✓ (own) | ✓ (own) |
+| Edit/delete content | own only | own + any |
+| View all profiles | own only | all |
+| Change user roles | ✗ | ✓ |
+| Admin panel | ✗ | ✓ |
+
+RLS policies in `supabase/migrations/001_auth_rbac.sql` are the source of truth; UI checks are a convenience layer.
+
+---
+
+## Legacy Express server
+
+The `/server` directory contains an optional Express API from an earlier prototype. The SPA now talks to Supabase directly. Use `npm run dev:full` only if you need the legacy server for reference.

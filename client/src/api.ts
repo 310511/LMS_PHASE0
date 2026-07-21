@@ -102,8 +102,8 @@ export async function uploadFile(
 
   throwIfError(error);
 
-  const { data } = supabase.storage.from('uploads').getPublicUrl(key);
-  return { filePath: data.publicUrl, fileName: file.name };
+  // Store storage key (not public URL) so RLS controls access
+  return { filePath: key, fileName: file.name };
 }
 
 export async function createContent(
@@ -185,12 +185,32 @@ export async function deleteContent(id: number, filePath?: string | null): Promi
   throwIfError(error);
 }
 
-async function deleteStorageFile(publicUrl: string) {
-  const marker = '/storage/v1/object/public/uploads/';
-  const idx = publicUrl.indexOf(marker);
-  if (idx === -1) return;
-  const key = decodeURIComponent(publicUrl.slice(idx + marker.length));
+function parseStorageKey(filePath: string): string {
+  const markers = [
+    '/storage/v1/object/public/uploads/',
+    '/storage/v1/object/sign/uploads/',
+    '/storage/v1/object/authenticated/uploads/',
+  ];
+  for (const marker of markers) {
+    const idx = filePath.indexOf(marker);
+    if (idx !== -1) {
+      return decodeURIComponent(filePath.slice(idx + marker.length).split('?')[0]);
+    }
+  }
+  return filePath.replace(/^\/?uploads\//, '');
+}
+
+async function deleteStorageFile(filePath: string) {
+  const key = parseStorageKey(filePath);
   await supabase.storage.from('uploads').remove([key]);
+}
+
+export async function getSignedFileUrl(filePath: string | null): Promise<string | null> {
+  if (!filePath) return null;
+  const key = parseStorageKey(filePath);
+  const { data, error } = await supabase.storage.from('uploads').createSignedUrl(key, 3600);
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
 }
 
 export async function fetchAllProfiles(): Promise<Profile[]> {
@@ -220,10 +240,6 @@ export function truncateText(text: string, maxLength: number): string {
   return text.slice(0, maxLength).trim() + '…';
 }
 
-export function assetUrl(filePath: string | null): string {
-  if (!filePath) return '';
-  return filePath;
-}
 
 export function canManageContent(
   profile: { id: string; role: string } | null,

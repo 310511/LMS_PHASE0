@@ -6,6 +6,7 @@ export async function signUp(email: string, password: string, name: string) {
     password,
     options: {
       data: { name },
+      emailRedirectTo: `${window.location.origin}/`,
     },
   });
 }

@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import SearchFilter from '../components/SearchFilter';
 import ContentFeed from '../components/ContentFeed';
 import { fetchContent } from '../api';
+import { useAuth } from '../context/AuthContext';
 import type { Content } from '../types';
 
 export default function HomePage() {
+  const { isAdmin } = useAuth();
   const [items, setItems] = useState<Content[]>([]);
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState('');
@@ -27,7 +29,7 @@ export default function HomePage() {
     try {
       const data = await fetchContent({
         q: debouncedKeyword || undefined,
-        faculty: debouncedFaculty || undefined,
+        faculty: isAdmin ? debouncedFaculty || undefined : undefined,
       });
       setItems(data);
     } catch (err) {
@@ -36,20 +38,22 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedKeyword, debouncedFaculty]);
+  }, [debouncedKeyword, debouncedFaculty, isAdmin]);
 
   useEffect(() => {
     loadContent();
   }, [loadContent]);
 
-  const hasFilters = Boolean(debouncedKeyword || debouncedFaculty);
+  const hasFilters = Boolean(debouncedKeyword || (isAdmin && debouncedFaculty));
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-2xl font-semibold text-navy-900">Content Feed</h1>
         <p className="text-navy-500 text-sm mt-1">
-          Browse notes, announcements, and resources shared by faculty.
+          {isAdmin
+            ? 'Browse all faculty content (admin view).'
+            : 'Your uploaded notes, announcements, and resources.'}
         </p>
       </div>
 
@@ -58,6 +62,7 @@ export default function HomePage() {
         facultyName={facultyName}
         onKeywordChange={setKeyword}
         onFacultyChange={setFacultyName}
+        showFacultyFilter={isAdmin}
       />
 
       <ContentFeed items={items} loading={loading} hasFilters={hasFilters} />

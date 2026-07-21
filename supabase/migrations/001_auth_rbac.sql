@@ -108,10 +108,10 @@ CREATE POLICY "profiles_update_admin"
 -- ---------------------------------------------------------------------------
 ALTER TABLE content ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "content_select_authenticated"
+CREATE POLICY "content_select_own_or_admin"
   ON content FOR SELECT
   TO authenticated
-  USING (true);
+  USING (faculty_id = auth.uid() OR public.is_admin(auth.uid()));
 
 CREATE POLICY "content_insert_own"
   ON content FOR INSERT
@@ -132,10 +132,16 @@ CREATE POLICY "content_delete_owner_or_admin"
 -- ---------------------------------------------------------------------------
 -- Storage policies (bucket: uploads — create as public in dashboard)
 -- ---------------------------------------------------------------------------
-CREATE POLICY "storage_uploads_select_public"
+CREATE POLICY "storage_uploads_select_own_or_admin"
   ON storage.objects FOR SELECT
-  TO public
-  USING (bucket_id = 'uploads');
+  TO authenticated
+  USING (
+    bucket_id = 'uploads'
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR public.is_admin(auth.uid())
+    )
+  );
 
 CREATE POLICY "storage_uploads_insert_authenticated"
   ON storage.objects FOR INSERT

@@ -5,7 +5,7 @@ import {
   fetchContentById,
   deleteContent,
   formatDate,
-  assetUrl,
+  getSignedFileUrl,
   canManageContent,
 } from '../api';
 import type { Content } from '../types';
@@ -19,6 +19,7 @@ export default function ContentDetailPage() {
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -35,6 +36,16 @@ export default function ContentDetailPage() {
     };
     load();
   }, [id]);
+
+  useEffect(() => {
+    if (!content?.file_path) {
+      setDownloadUrl(null);
+      return;
+    }
+    getSignedFileUrl(content.file_path)
+      .then(setDownloadUrl)
+      .catch(() => setDownloadUrl(null));
+  }, [content?.file_path]);
 
   const canManage = content && profile ? canManageContent(profile, content) : false;
 
@@ -121,10 +132,12 @@ export default function ContentDetailPage() {
                 Open external link
               </a>
             )}
-            {content.file_path && (
+            {content.file_path && downloadUrl && (
               <a
-                href={assetUrl(content.file_path)}
+                href={downloadUrl}
                 download={content.file_name || undefined}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-gold-500/10 text-navy-800 rounded-lg text-sm font-medium hover:bg-gold-500/20 transition-colors"
               >
                 Download {content.file_name || 'attachment'}

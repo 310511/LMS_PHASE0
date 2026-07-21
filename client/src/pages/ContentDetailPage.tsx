@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -8,7 +8,10 @@ import {
   getSignedFileUrl,
   canManageContent,
 } from '../api';
+import { canPreviewFile } from '../lib/filePreview';
 import type { Content } from '../types';
+
+const FilePreview = lazy(() => import('../components/FilePreview'));
 
 export default function ContentDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -144,6 +147,18 @@ export default function ContentDetailPage() {
               </a>
             )}
           </div>
+        )}
+
+        {content.file_path && canPreviewFile(content.file_name) && (
+          <Suspense
+            fallback={
+              <div className="mt-6 pt-6 border-t border-navy-100 text-sm text-navy-500">
+                Loading preview…
+              </div>
+            }
+          >
+            <FilePreview filePath={content.file_path} fileName={content.file_name} />
+          </Suspense>
         )}
 
         {canManage && (

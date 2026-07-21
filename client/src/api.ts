@@ -1,5 +1,6 @@
 import { supabase } from './lib/supabase';
 import type { Content, Profile } from './types';
+import { clearSessionIfAuthError } from './lib/authErrors';
 
 const CONTENT_SELECT = `
   id,
@@ -44,8 +45,10 @@ function mapContent(row: ContentRow): Content {
   };
 }
 
-function throwIfError(error: { message: string } | null) {
-  if (error) throw new Error(error.message);
+async function throwIfError(error: { message: string } | null) {
+  if (!error) return;
+  await clearSessionIfAuthError(error.message);
+  throw new Error(error.message);
 }
 
 export async function fetchContent(params?: {
@@ -211,6 +214,13 @@ export async function getSignedFileUrl(filePath: string | null): Promise<string 
   const { data, error } = await supabase.storage.from('uploads').createSignedUrl(key, 3600);
   if (error) throw new Error(error.message);
   return data.signedUrl;
+}
+
+export async function downloadStorageFile(filePath: string): Promise<Blob> {
+  const key = parseStorageKey(filePath);
+  const { data, error } = await supabase.storage.from('uploads').download(key);
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 export async function fetchAllProfiles(): Promise<Profile[]> {

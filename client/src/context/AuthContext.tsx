@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { getSession, signOut as authSignOut } from '../lib/auth';
+import { signOut as authSignOut } from '../lib/auth';
+import { clearSessionIfAuthError } from '../lib/authErrors';
 import type { Profile } from '../types';
 
 interface AuthContextValue {
@@ -22,7 +23,10 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
     .eq('id', userId)
     .maybeSingle();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    await clearSessionIfAuthError(error.message);
+    throw new Error(error.message);
+  }
   return data as Profile | null;
 }
 
@@ -47,23 +51,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session?.user.id, loadProfile]);
 
   useEffect(() => {
-    getSession().then(({ data: { session: s } }) => {
+    const initSession = async () => {
+      const { data: { session: s }, error } = await supabase.auth.getSession();
+      if (error) {
+        await clearSessionIfAuthError(error.message);
+        setSession(null);
+        setProfile(null);
+        setIsLoading(false);
+        return;
+      }
       setSession(s);
       if (s?.user.id) {
-        loadProfile(s.user.id).finally(() => setIsLoading(false));
-      } else {
-        setIsLoading(false);
+        await loadProfile(s.user.id);
       }
-    });
+      setIsLoading(false);
+    };
+
+    initSession();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, s) => {
+    } = supabase.auth.onAuthStateChange(async (event, s) => {
       setSession(s);
-      if (s?.user.id) {
-        loadProfile(s.user.id);
-      } else {
+      if (event === 'SIGNED_OUT' || !s) {
         setProfile(null);
+        return;
+      }
+      if (s.user.id) {
+        await loadProfile(s.user.id);
       }
     });
 
